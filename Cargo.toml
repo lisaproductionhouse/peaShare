@@ -1,0 +1,49 @@
+[package]
+name = "peashare"
+version = "0.1.0"
+edition = "2021"
+# Cần ≥ 1.85 vì dùng async closure (`async move |this, cx| ...`) của GPUI.
+rust-version = "1.85"
+description = "peaShare — chia sẻ thư mục qua mạng LAN bằng SFTP (giao diện GPUI)"
+publish = false
+
+# Thư viện chứa TOÀN BỘ logic (model + backend + store + ui) nên test được mà không cần mở cửa sổ.
+# Tên thư viện cố tình khác tên file chạy để không đụng nhau trên hệ thống không phân biệt hoa/thường.
+[lib]
+name = "peashare_app"
+path = "src/lib.rs"
+
+# File chạy mỏng: chỉ khởi động GPUI. Tên đầu ra: peaShare.exe (Windows) / peaShare (Linux, macOS).
+[[bin]]
+name = "peaShare"
+path = "src/main.rs"
+required-features = ["gui"]
+
+[features]
+default = ["gui"]
+# Mọi thứ dính tới GPUI. Tắt đi (`cargo test --no-default-features`) để chỉ biên dịch và
+# chạy test của lớp model + backend giả lập: vài giây thay vì vài phút.
+gui = ["dep:gpui-kit", "dep:async-channel", "dep:getrandom"]
+
+[dependencies]
+# Một dependency duy nhất cho GPUI + GPUI Component + assets.
+# Bản 0.x của gpui-kit ra hằng tuần và có thể đổi API giữa các bản minor
+# → ghim minor (0.13.x), chỉ nâng cấp khi chủ động.
+gpui-kit = { version = "0.13", optional = true }
+# Kênh bất đồng bộ đưa sự kiện từ luồng backend về luồng giao diện.
+async-channel = { version = "2", optional = true }
+# Nguồn ngẫu nhiên an toàn của hệ điều hành, dùng để sinh mật khẩu.
+getrandom = { version = "0.4", optional = true }
+
+[profile.dev]
+opt-level = 1
+
+# GPUI vẽ rất chậm ở opt-level 0; tối ưu riêng các dependency để bản debug vẫn mượt.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
