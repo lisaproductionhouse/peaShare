@@ -203,7 +203,9 @@ pub fn install(cx: &mut App) {
     };
 
     match serde_json::from_value::<ThemeConfig>(theme_json(tokens, name, mode, dark)) {
-        Ok(config) => Theme::global_mut(cx).apply_config(&Rc::new(config)),
+        Ok(config) => {
+            Theme::global_mut(cx).apply_config(&Rc::new(config));
+        }
         Err(error) => eprintln!(
             "peaShare: không áp dụng được giao diện tuỳ biến, dùng giao diện mặc định ({error})"
         ),

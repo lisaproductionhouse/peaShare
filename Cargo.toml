@@ -23,7 +23,7 @@ required-features = ["gui"]
 default = ["gui"]
 # Mọi thứ dính tới GPUI. Tắt đi (`cargo test --no-default-features`) để chỉ biên dịch và
 # chạy test của lớp model + backend giả lập: vài giây thay vì vài phút.
-gui = ["dep:gpui-kit", "dep:async-channel", "dep:getrandom"]
+gui = ["dep:gpui-kit", "dep:async-channel", "dep:getrandom", "dep:serde_json"]
 
 [dependencies]
 # Một dependency duy nhất cho GPUI + GPUI Component + assets.
@@ -34,6 +34,8 @@ gpui-kit = { version = "0.13", optional = true }
 async-channel = { version = "2", optional = true }
 # Nguồn ngẫu nhiên an toàn của hệ điều hành, dùng để sinh mật khẩu.
 getrandom = { version = "0.4", optional = true }
+# Nạp cấu hình theme (ThemeConfig) của gpui-component từ JSON.
+serde_json = { version = "1", optional = true }
 
 [profile.dev]
 opt-level = 1

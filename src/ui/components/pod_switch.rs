@@ -57,7 +57,7 @@ pub fn pod_switch(status: ServerStatus, p: &Palette) -> Button {
         .items_center()
         .justify_center();
     let knob = if busy {
-        knob.text_color(p.on_pea).child(Spinner::new())
+        knob.child(Spinner::new().color(p.on_pea))
     } else {
         knob
     };
