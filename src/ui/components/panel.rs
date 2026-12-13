@@ -21,5 +21,5 @@ pub fn sheet(p: &Palette) -> Div {
 
 /// Đường kẻ mảnh ngăn hai nhóm, có khoảng thở phía trên và phía dưới.
 pub fn divider(p: &Palette) -> impl IntoElement {
-    div().flex_shrink_0().w_full().h(px(1.)).my_6().bg(p.line)
+    div().flex_shrink_0().w_full().h(px(1.)).my_5().bg(p.line)
 }

@@ -167,7 +167,7 @@ impl Render for ServerSection {
             .items_center()
             .justify_between()
             .gap_3()
-            .h(px(56.))
+            .h(px(52.))
             .pl_4()
             .pr_2()
             .rounded(px(14.))

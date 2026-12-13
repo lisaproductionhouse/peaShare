@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use crate::model::{Action, ConnectedDevice, ServerStatus};
 use crate::store::{Store, StoreExt};
-use crate::ui::components::{copy_button, field_label, hint, mono, section_title};
+use crate::ui::components::{copy_button, field_label, mono, section_title};
 use crate::ui::format::{elapsed_vi, middle_ellipsis};
 use crate::ui::theme::{self, Palette};
 
@@ -112,11 +112,7 @@ impl Render for ConnectionsSection {
                     .bg(p.surface)
                     .child(mono(log_path, 12.0, p.ink_soft))
                     .child(copy_log),
-            )
-            .child(hint(
-                "Ghi lại mỗi lần thiết bị kết nối hoặc ngắt kết nối.",
-                &p,
-            ));
+            );
 
         div()
             .flex()
@@ -133,7 +129,7 @@ fn device_list(devices: &[ConnectedDevice], p: &Palette) -> impl IntoElement {
         .id("devices-list")
         .flex()
         .flex_col()
-        .max_h(px(264.))
+        .max_h(px(160.))
         .overflow_y_scroll()
         .children(
             devices
@@ -204,7 +200,7 @@ fn empty_state(status: ServerStatus, p: &Palette) -> impl IntoElement {
     let (title, body) = match status {
         ServerStatus::Running => (
             "Đang chờ thiết bị kết nối",
-            "Nhập địa chỉ ở trên vào ứng dụng SFTP trên điện thoại hoặc máy tính khác.",
+            "Nhập địa chỉ ở trên vào ứng dụng SFTP của thiết bị khác.",
         ),
         ServerStatus::Starting => (
             "Đang khởi động server",
@@ -220,12 +216,12 @@ fn empty_state(status: ServerStatus, p: &Palette) -> impl IntoElement {
         .flex()
         .flex_col()
         .items_center()
-        .gap_3()
-        .py_6()
+        .gap_2()
+        .py_4()
         .child(
             div()
-                .w(px(88.))
-                .h(px(32.))
+                .w(px(80.))
+                .h(px(28.))
                 .rounded_full()
                 .border_2()
                 .border_dashed()
@@ -237,7 +233,7 @@ fn empty_state(status: ServerStatus, p: &Palette) -> impl IntoElement {
                 .flex_col()
                 .items_center()
                 .gap_1()
-                .max_w(px(320.))
+                .max_w(px(400.))
                 .child(
                     div()
                         .text_size(px(theme::BODY))

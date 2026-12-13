@@ -91,8 +91,8 @@ impl Render for MainView {
             .flex()
             .flex_col()
             .px_10()
-            .pb_10()
-            .gap_4()
+            .pb_6()
+            .gap_2()
             .child(header(&p))
             .child(
                 div()
@@ -134,11 +134,13 @@ impl Render for MainView {
 
 /// Đầu trang: dấu hiệu nhận diện và tên ứng dụng.
 fn header(p: &Palette) -> impl IntoElement {
-    div().flex().items_center().h(px(64.)).child(brand(p))
+    div().flex().items_center().h(px(56.)).child(brand(p))
 }
 
-/// Dấu hiệu nhận diện: một vỏ đậu thu nhỏ ở trạng thái bật, cạnh tên ứng dụng.
+/// Dấu hiệu nhận diện: ba hạt đậu trong một vỏ đậu (khác với công tắc, chỉ có một hạt), cạnh
+/// tên ứng dụng. Cùng ngôn ngữ hình ảnh với biểu tượng của file `.exe`.
 fn brand(p: &Palette) -> impl IntoElement {
+    let pea = || div().flex_shrink_0().size(px(8.)).rounded_full().bg(p.pea_on);
     div()
         .flex()
         .items_center()
@@ -148,15 +150,17 @@ fn brand(p: &Palette) -> impl IntoElement {
                 .flex_shrink_0()
                 .flex()
                 .items_center()
-                .justify_end()
-                .w(px(30.))
-                .h(px(18.))
-                .px(px(2.))
+                .justify_between()
+                .w(px(40.))
+                .h(px(20.))
+                .px(px(4.))
                 .rounded_full()
                 .border_1()
                 .border_color(p.pod_on_line)
                 .bg(p.pod_on)
-                .child(div().size(px(12.)).rounded_full().bg(p.pea_on)),
+                .child(pea())
+                .child(pea())
+                .child(pea()),
         )
         .child(
             div()

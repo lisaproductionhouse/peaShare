@@ -44,20 +44,22 @@ impl Render for ShareSection {
                 .disabled(share.dialog_open)
                 .on_click(move |_, _, cx| store.dispatch(Action::PickFolder, cx))
         };
+        // Hàng tiêu đề chỉ gồm tên nhóm và nút nên luôn vừa bề ngang tấm nền; dòng giải thích
+        // (dài hơn) đặt riêng bên dưới.
         let header = div()
             .flex()
-            .items_start()
-            .justify_between()
-            .gap_3()
+            .flex_col()
+            .gap_1()
             .child(
                 div()
                     .flex()
-                    .flex_col()
-                    .gap_1()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
                     .child(section_title("Thư mục chia sẻ", &p))
-                    .child(hint("Thiết bị khác sẽ thấy nội dung của thư mục này.", &p)),
+                    .child(pick),
             )
-            .child(pick);
+            .child(hint("Thiết bị khác sẽ thấy nội dung của thư mục này.", &p));
 
         // ── Vùng thả: hiện thư mục hiện tại, đổi màu khi có thư mục được kéo lướt qua
         let accent = p.pea_strong;
@@ -106,7 +108,7 @@ impl Render for ShareSection {
         div()
             .flex()
             .flex_col()
-            .gap_4()
+            .gap_3()
             .child(header)
             .child(zone)
     }
