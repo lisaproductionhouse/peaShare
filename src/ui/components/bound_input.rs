@@ -28,6 +28,7 @@ pub struct BoundInputConfig<'a> {
 pub struct BoundInput {
     state: Entity<InputState>,
     synced_rev: Rev,
+    masked: bool,
     _subscription: Subscription,
 }
 
@@ -77,6 +78,7 @@ impl BoundInput {
         Self {
             state,
             synced_rev: config.rev,
+            masked: config.masked,
             _subscription: subscription,
         }
     }
@@ -84,6 +86,16 @@ impl BoundInput {
     /// Entity của widget, để dựng `Input::new(bound.state())`.
     pub fn state(&self) -> &Entity<InputState> {
         &self.state
+    }
+
+    /// Bật/tắt che ký tự (ô mật khẩu) khi `masked` khác lần trước.
+    pub fn sync_masked(&mut self, masked: bool, window: &mut Window, cx: &mut App) {
+        if self.masked == masked {
+            return;
+        }
+        self.masked = masked;
+        self.state
+            .update(cx, |input, cx| input.set_masked(masked, window, cx));
     }
 
     /// Đẩy `value` vào widget nếu code (không phải người dùng) vừa đổi nó, tức `rev` khác lần

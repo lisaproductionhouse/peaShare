@@ -24,14 +24,14 @@ fn main() {
             // Store (state + backend giả lập) sống suốt vòng đời ứng dụng.
             let store = Store::new(cx);
 
-            let bounds = Bounds::centered(None, size(px(960.0), px(700.0)), cx);
+            let bounds = Bounds::centered(None, size(px(980.0), px(760.0)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
                     title: Some("peaShare".into()),
                     ..Default::default()
                 }),
-                window_min_size: Some(size(px(820.0), px(600.0))),
+                window_min_size: Some(size(px(880.0), px(620.0))),
                 ..Default::default()
             };
 

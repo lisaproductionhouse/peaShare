@@ -41,3 +41,13 @@ pub fn mono(text: impl Into<SharedString>, size: f32, color: Hsla) -> impl IntoE
         .text_color(color)
         .child(text)
 }
+
+/// Tiêu đề của một nhóm chức năng.
+pub fn section_title(text: impl Into<SharedString>, p: &Palette) -> impl IntoElement {
+    let text: SharedString = text.into();
+    div()
+        .text_size(px(theme::TITLE))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.ink)
+        .child(text)
+}

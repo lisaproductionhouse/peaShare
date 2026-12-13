@@ -18,8 +18,8 @@
 
 use std::rc::Rc;
 
-use gpui_kit::component::{ActiveTheme as _, Theme, ThemeConfig};
-use gpui_kit::{rgb, App, Hsla};
+use gpui_kit::component::{Theme, ThemeConfig};
+use gpui_kit::{rgb, App, Global, Hsla, Subscription, Window, WindowAppearance};
 
 // ── Thang chữ (px) ──────────────────────────────────────────────────────────────
 
@@ -33,6 +33,8 @@ pub const BODY: f32 = 14.0;
 pub const TITLE: f32 = 16.0;
 /// Trạng thái server, địa chỉ kết nối.
 pub const HEADLINE: f32 = 20.0;
+/// Dòng trạng thái lớn nhất của khối Server.
+pub const DISPLAY: f32 = 22.0;
 
 /// Font đơn cách theo hệ điều hành.
 pub const MONO_FONT: &str = if cfg!(target_os = "windows") {
@@ -126,6 +128,8 @@ pub const DARK: Tokens = Tokens {
 pub struct Palette {
     /// `true` khi đang dùng bảng màu tối.
     pub dark: bool,
+    /// Màu gốc `0xRRGGBB`, dùng khi cần nội suy màu (hoạt ảnh).
+    pub tokens: Tokens,
     pub canvas: Hsla,
     pub surface: Hsla,
     pub line: Hsla,
@@ -154,6 +158,7 @@ impl Palette {
         let c = |hex: u32| -> Hsla { rgb(hex).into() };
         Self {
             dark,
+            tokens: *t,
             canvas: c(t.canvas),
             surface: c(t.surface),
             line: c(t.line),
@@ -179,9 +184,21 @@ impl Palette {
     }
 }
 
-/// Bảng màu đang dùng, theo chế độ sáng/tối hiện hành của theme.
+/// Chế độ sáng/tối đang áp dụng. Do chính peaShare quyết định và lưu riêng, không phụ thuộc vào
+/// việc gpui-component có cập nhật `Theme::mode` hay không.
+struct ActiveMode {
+    dark: bool,
+}
+
+impl Global for ActiveMode {}
+
+fn is_dark(cx: &App) -> bool {
+    cx.try_global::<ActiveMode>().is_some_and(|mode| mode.dark)
+}
+
+/// Bảng màu đang dùng (mặc định là bảng sáng cho tới khi `install` được gọi).
 pub fn palette(cx: &App) -> Palette {
-    if cx.theme().mode.is_dark() {
+    if is_dark(cx) {
         Palette::new(&DARK, true)
     } else {
         Palette::new(&LIGHT, false)
@@ -190,12 +207,54 @@ pub fn palette(cx: &App) -> Palette {
 
 // ── Đồng bộ với gpui-component ──────────────────────────────────────────────────
 
+/// Đổi mã màu `0xRRGGBB` sang `Hsla`.
+pub fn color(hex: u32) -> Hsla {
+    rgb(hex).into()
+}
+
+/// Có dùng bảng màu tối không. Biến môi trường `PEASHARE_THEME=light|dark` để thử nhanh,
+/// mặc định theo chế độ của hệ điều hành.
+fn wants_dark(appearance: WindowAppearance) -> bool {
+    match std::env::var("PEASHARE_THEME").as_deref() {
+        Ok("dark") => true,
+        Ok("light") => false,
+        _ => matches!(
+            appearance,
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        ),
+    }
+}
+
 /// Áp bảng màu của peaShare lên theme của gpui-component để nút, ô nhập, tooltip... cùng tông.
 ///
-/// Gọi **một lần**, ngay sau `gpui_kit::init(cx)` và trước khi mở cửa sổ. Nếu cấu hình không áp
-/// dụng được thì giữ theme mặc định (giao diện vẫn dùng được).
+/// Gọi **một lần**, ngay sau `gpui_kit::init(cx)` và trước khi mở cửa sổ. Lúc này chưa có cửa
+/// sổ nên chế độ hệ thống có thể chưa chính xác; [`follow_system`] sẽ đối chiếu lại bằng chính
+/// cửa sổ ngay khi nó được tạo.
 pub fn install(cx: &mut App) {
-    let dark = cx.theme().mode.is_dark();
+    let dark = wants_dark(cx.window_appearance());
+    apply(cx, dark);
+}
+
+/// Đồng bộ với chế độ sáng/tối **của cửa sổ** rồi tiếp tục theo dõi khi người dùng đổi chế độ
+/// hệ thống. Giữ `Subscription` trả về cùng vòng đời với cửa sổ.
+pub fn follow_system(window: &mut Window, cx: &mut App) -> Subscription {
+    sync_with_window(window, cx);
+    window.observe_window_appearance(|window, cx| sync_with_window(window, cx))
+}
+
+fn sync_with_window(window: &mut Window, cx: &mut App) {
+    let dark = wants_dark(window.appearance());
+    if dark != is_dark(cx) {
+        apply(cx, dark);
+        window.refresh();
+    }
+}
+
+/// Nạp bảng màu sáng hoặc tối vào theme của gpui-component. Nếu cấu hình không áp dụng được thì
+/// giữ theme mặc định (giao diện vẫn dùng được).
+fn apply(cx: &mut App, dark: bool) {
+    cx.set_global(ActiveMode { dark });
+
     let (tokens, name, mode) = if dark {
         (&DARK, "peaShare tối", "dark")
     } else {
@@ -238,6 +297,10 @@ fn theme_json(t: &Tokens, name: &str, mode: &str, dark: bool) -> serde_json::Val
             "primary.foreground": hex(t.on_pea),
             "primary.hover.background": hex(primary_hover),
             "primary.active.background": hex(primary_active),
+            "button.primary.background": hex(t.pea_strong),
+            "button.primary.foreground": hex(t.on_pea),
+            "button.primary.hover.background": hex(primary_hover),
+            "button.primary.active.background": hex(primary_active),
             "secondary.background": hex(t.line),
             "secondary.foreground": hex(t.ink),
             "muted.background": hex(t.line),
@@ -309,6 +372,9 @@ mod tests {
         ("pea_strong / surface", t.pea_strong, t.surface, 4.5),
         ("pea_strong / pea_wash", t.pea_strong, t.pea_wash, 4.5),
         ("on_pea / pea_strong", t.on_pea, t.pea_strong, 4.5),
+        ("ink / pea_wash", t.ink, t.pea_wash, 7.0),
+        ("ink_soft / pea_wash", t.ink_soft, t.pea_wash, 4.5),
+        ("ink_faint / pea_wash", t.ink_faint, t.pea_wash, 4.5),
         ("danger / canvas", t.danger, t.canvas, 4.5),
         ("danger / surface", t.danger, t.surface, 4.5),
         ("warning / canvas", t.warning, t.canvas, 4.5),

@@ -1,7 +1,8 @@
 //! Khối 1 — Server và địa chỉ kết nối: phần "hero" của cửa sổ.
 //!
-//! Từ trên xuống: công tắc vỏ đậu cùng trạng thái, địa chỉ để nhập vào thiết bị khác (kèm nút
-//! sao chép), và ô chọn cổng. Toàn bộ dữ liệu đọc từ `AppState`, toàn bộ thao tác gửi thành Action.
+//! Từ trên xuống: công tắc vỏ đậu cùng trạng thái, "vé" địa chỉ để nhập vào thiết bị khác (đổi
+//! sang nền xanh nhạt khi server đang chạy) và bộ chỉnh cổng. Toàn bộ dữ liệu đọc từ `AppState`,
+//! toàn bộ thao tác gửi thành Action.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -13,21 +14,29 @@ use gpui_kit::{
 use crate::model::{Action, ServerStatus};
 use crate::store::{Store, StoreExt};
 use crate::ui::components::{
-    copy_button, error_text, field_label, hint, mono, pod_switch, BoundInput, BoundInputConfig,
+    copy_button, error_text, field_label, hint, pod_switch, BoundInput, BoundInputConfig, Slide,
 };
 use crate::ui::theme;
 
 pub struct ServerSection {
     store: Entity<Store>,
     port_input: BoundInput,
+    /// Trạng thái đã vẽ ở khung hình trước, cùng điểm xuất phát và số thứ tự của hoạt ảnh công tắc.
+    shown: ServerStatus,
+    slide_from: ServerStatus,
+    slide_epoch: u64,
 }
 
 impl ServerSection {
     pub fn new(store: Entity<Store>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // Lấy giá trị khởi tạo trong một khối riêng để kết thúc mượn `cx` trước khi dùng tiếp.
-        let (port_text, port_rev) = {
+        let (port_text, port_rev, status) = {
             let state = store.read(cx).state();
-            (state.server.port_input.clone(), state.server.port_rev)
+            (
+                state.server.port_input.clone(),
+                state.server.port_rev,
+                state.server.status,
+            )
         };
 
         // Mỗi khi Store báo có thay đổi → vẽ lại khối này.
@@ -49,7 +58,13 @@ impl ServerSection {
             cx,
         );
 
-        Self { store, port_input }
+        Self {
+            store,
+            port_input,
+            shown: status,
+            slide_from: status,
+            slide_epoch: 0,
+        }
     }
 }
 
@@ -69,10 +84,21 @@ impl Render for ServerSection {
         let port_editable = server.can_edit_port();
         let port_error = server.port_error();
 
+        // Hoạt ảnh công tắc: khi trạng thái đổi, ghi nhớ điểm xuất phát và tăng số thứ tự.
+        if status != self.shown {
+            self.slide_from = self.shown;
+            self.shown = status;
+            self.slide_epoch += 1;
+        }
+        let slide = Slide {
+            from: self.slide_from,
+            epoch: self.slide_epoch,
+        };
+
         // ── Công tắc vỏ đậu và trạng thái ──────────────────────────────────────
         let toggle = {
             let store = self.store.clone();
-            pod_switch(status, &p)
+            pod_switch(status, slide, &p)
                 .on_click(move |_, _, cx| store.dispatch(Action::ToggleServer, cx))
         };
         let status_color = if running { p.pea_strong } else { p.ink };
@@ -88,7 +114,7 @@ impl Render for ServerSection {
                     .gap_1()
                     .child(
                         div()
-                            .text_size(px(theme::HEADLINE))
+                            .text_size(px(theme::DISPLAY))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(status_color)
                             .child(status.label()),
@@ -96,27 +122,66 @@ impl Render for ServerSection {
                     .child(hint(status_hint(status), &p)),
             );
 
-        // ── Địa chỉ kết nối ────────────────────────────────────────────────────
-        // Khi server chưa chạy, địa chỉ mờ đi: vẫn sao chép được nhưng chưa dùng được.
-        let url_color = if running { p.ink } else { p.ink_faint };
+        // ── "Vé" địa chỉ kết nối ───────────────────────────────────────────────
+        // Khi server chưa chạy, địa chỉ mờ đi: vẫn sao chép được nhưng chưa dùng được. Khi chạy,
+        // địa chỉ đậm lên và vé chuyển sang nền xanh nhạt.
+        let (scheme_color, host_color, port_color) = if running {
+            (p.ink_soft, p.ink, p.ink_soft)
+        } else {
+            (p.ink_faint, p.ink_faint, p.ink_faint)
+        };
+        let host_weight = if running {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        };
+        let url = div()
+            .flex()
+            .items_center()
+            .font_family(theme::MONO_FONT)
+            .text_size(px(theme::HEADLINE))
+            .child(div().text_color(scheme_color).child("sftp://"))
+            .child(
+                div()
+                    .text_color(host_color)
+                    .font_weight(host_weight)
+                    .child(server.host.to_string()),
+            )
+            .child(
+                div()
+                    .text_color(port_color)
+                    .child(format!(":{}", server.port)),
+            );
         let copy = {
             let store = self.store.clone();
             copy_button("copy-url", "Sao chép địa chỉ")
                 .on_click(move |_, _, cx| store.dispatch(Action::CopyServerUrl, cx))
         };
+        let (ticket_fill, ticket_line) = if running {
+            (p.pea_wash, p.pea_strong)
+        } else {
+            (p.surface, p.line_strong)
+        };
+        let ticket = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_3()
+            .h(px(56.))
+            .pl_4()
+            .pr_2()
+            .rounded(px(14.))
+            .border_1()
+            .border_color(ticket_line)
+            .bg(ticket_fill)
+            .child(url)
+            .child(copy);
         let address = div()
             .flex()
             .flex_col()
-            .gap_1()
+            .gap_2()
             .child(field_label("Địa chỉ kết nối", &p))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(mono(server.url(), theme::HEADLINE, url_color))
-                    .child(copy),
-            );
+            .child(ticket);
 
         // ── Cổng ───────────────────────────────────────────────────────────────
         let step = |id: &'static str, icon: IconName, label: &'static str, delta: i32| {
@@ -124,7 +189,7 @@ impl Render for ServerSection {
             Button::new(id)
                 .icon(icon)
                 .ghost()
-                .xsmall()
+                .small()
                 .disabled(!port_editable)
                 .tooltip(label)
                 .accessibility_label(label)
@@ -138,8 +203,9 @@ impl Render for ServerSection {
         let stepper = div()
             .flex()
             .items_center()
-            .h(px(36.))
-            .rounded_lg()
+            .h(px(40.))
+            .px_1()
+            .rounded(px(12.))
             .border_1()
             .border_color(stepper_border)
             .bg(p.surface)
@@ -148,7 +214,7 @@ impl Render for ServerSection {
                 Input::new(self.port_input.state())
                     .appearance(false)
                     .disabled(!port_editable)
-                    .w(px(64.)),
+                    .w(px(72.)),
             )
             .child(step("port-inc", IconName::Plus, "Tăng cổng", 1));
 
@@ -163,7 +229,7 @@ impl Render for ServerSection {
         let port = div()
             .flex()
             .flex_col()
-            .gap_1()
+            .gap_2()
             .child(field_label("Cổng", &p))
             .child(
                 div()

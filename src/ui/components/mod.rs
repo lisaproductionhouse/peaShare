@@ -8,12 +8,16 @@
 
 mod bound_input;
 mod controls;
+mod dropzone;
+mod panel;
 mod pod_switch;
 mod text;
 mod toast_host;
 
 pub use bound_input::{BoundInput, BoundInputConfig};
 pub use controls::{copy_button, icon_button};
-pub use pod_switch::pod_switch;
-pub use text::{error_text, field_label, hint, mono};
+pub use dropzone::drop_overlay;
+pub use panel::{divider, sheet};
+pub use pod_switch::{pod_switch, Slide};
+pub use text::{error_text, field_label, hint, mono, section_title};
 pub use toast_host::toast_host;
