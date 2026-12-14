@@ -6,11 +6,16 @@ use crate::ui::theme::{self, Palette};
 
 /// Nhãn của một trường, ví dụ "Cổng".
 pub fn field_label(text: impl Into<SharedString>, p: &Palette) -> impl IntoElement {
+    field_label_colored(text, p.ink_soft)
+}
+
+/// Như [`field_label`] nhưng đổi màu được, ví dụ chuyển đỏ khi trường đang không hợp lệ.
+pub fn field_label_colored(text: impl Into<SharedString>, color: Hsla) -> impl IntoElement {
     let text: SharedString = text.into();
     div()
         .text_size(px(theme::SMALL))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(p.ink_soft)
+        .text_color(color)
         .child(text)
 }
 

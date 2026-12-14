@@ -185,10 +185,14 @@ impl AppState {
     }
 
     /// Chuẩn hoá nội dung ô cổng ("02222" → "2222"); nếu đang không hợp lệ thì hoàn tác về
-    /// cổng hợp lệ gần nhất.
-    pub(super) fn on_commit_port(&mut self) {
+    /// cổng hợp lệ gần nhất và báo lý do (giao diện không còn chỗ cho dòng lỗi cố định).
+    pub(super) fn on_commit_port(&mut self, fx: &mut Effects) {
         if !self.server.can_edit_port() {
             return;
+        }
+        if let Some(error) = self.server.port_error() {
+            let message = format!("{error}. Đã quay về cổng {}", self.server.port);
+            self.notify(fx, ToastKind::Warning, message);
         }
         let canonical = self.server.port.to_string();
         if self.server.port_input != canonical {

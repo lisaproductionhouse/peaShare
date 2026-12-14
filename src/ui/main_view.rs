@@ -73,7 +73,7 @@ impl Render for MainView {
             .flex_col()
             .flex_1()
             .min_w(px(0.))
-            .gap_8()
+            .gap_6()
             .child(self.server.clone())
             .child(self.connections.clone());
 

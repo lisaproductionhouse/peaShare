@@ -1,8 +1,12 @@
 //! Khối 1 — Server và địa chỉ kết nối: phần "hero" của cửa sổ.
 //!
-//! Từ trên xuống: công tắc vỏ đậu cùng trạng thái, "vé" địa chỉ để nhập vào thiết bị khác (đổi
-//! sang nền xanh nhạt khi server đang chạy) và bộ chỉnh cổng. Toàn bộ dữ liệu đọc từ `AppState`,
-//! toàn bộ thao tác gửi thành Action.
+//! Từ trên xuống: công tắc vỏ đậu cùng trạng thái, rồi MỘT hàng gồm "vé" địa chỉ kết nối (chiếm
+//! phần rộng còn lại, đổi sang nền xanh nhạt khi server đang chạy) và bộ chỉnh cổng nằm sát bên
+//! phải. Nếu cột quá hẹp, cổng tự xuống hàng dưới. Toàn bộ dữ liệu đọc từ `AppState`, toàn bộ
+//! thao tác gửi thành Action.
+//!
+//! Không có dòng chữ lỗi cố định cho cổng (sẽ làm bố cục nhảy khi đang gõ dở): lúc gõ sai thì nhãn
+//! và viền chuyển đỏ, lúc rời ô hoặc nhấn Enter thì model hoàn tác và báo lý do bằng thông báo.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -14,9 +18,13 @@ use gpui_kit::{
 use crate::model::{Action, ServerStatus};
 use crate::store::{Store, StoreExt};
 use crate::ui::components::{
-    copy_button, error_text, field_label, hint, pod_switch, BoundInput, BoundInputConfig, Slide,
+    copy_button, field_label, field_label_colored, hint, pod_switch, BoundInput, BoundInputConfig,
+    Slide,
 };
 use crate::ui::theme;
+
+/// Chiều cao chung của "vé" địa chỉ và bộ chỉnh cổng để hai khối đứng cân nhau trên một hàng.
+const CONTROL_HEIGHT: f32 = 48.0;
 
 pub struct ServerSection {
     store: Entity<Store>,
@@ -51,7 +59,7 @@ impl ServerSection {
             },
             store.clone(),
             Action::EditPort,
-            // Nhấn Enter hoặc rời ô: chuẩn hoá hoặc hoàn tác nếu cổng chưa hợp lệ.
+            // Nhấn Enter hoặc rời ô: chuẩn hoá, hoặc hoàn tác (kèm thông báo) nếu cổng chưa hợp lệ.
             Some(Action::CommitPort),
             Some(Action::CommitPort),
             window,
@@ -82,7 +90,7 @@ impl Render for ServerSection {
         let status = server.status;
         let running = status.is_running();
         let port_editable = server.can_edit_port();
-        let port_error = server.port_error();
+        let port_invalid = server.port_error().is_some();
 
         // Hoạt ảnh công tắc: khi trạng thái đổi, ghi nhớ điểm xuất phát và tăng số thứ tự.
         if status != self.shown {
@@ -139,7 +147,7 @@ impl Render for ServerSection {
             .flex()
             .items_center()
             .font_family(theme::MONO_FONT)
-            .text_size(px(theme::HEADLINE))
+            .text_size(px(theme::ADDRESS))
             .child(div().text_color(scheme_color).child("sftp://"))
             .child(
                 div()
@@ -166,19 +174,21 @@ impl Render for ServerSection {
             .flex()
             .items_center()
             .justify_between()
-            .gap_3()
-            .h(px(52.))
-            .pl_4()
-            .pr_2()
-            .rounded(px(14.))
+            .gap_2()
+            .h(px(CONTROL_HEIGHT))
+            .pl_3()
+            .pr_1()
+            .rounded(px(12.))
             .border_1()
             .border_color(ticket_line)
             .bg(ticket_fill)
             .child(url)
             .child(copy);
+        // `flex_grow`: vé giãn ra chiếm hết phần rộng mà bộ chỉnh cổng không dùng.
         let address = div()
             .flex()
             .flex_col()
+            .flex_grow()
             .gap_2()
             .child(field_label("Địa chỉ kết nối", &p))
             .child(ticket);
@@ -186,24 +196,31 @@ impl Render for ServerSection {
         // ── Cổng ───────────────────────────────────────────────────────────────
         let step = |id: &'static str, icon: IconName, label: &'static str, delta: i32| {
             let store = self.store.clone();
+            // Khi cổng bị khoá, lời giải thích nằm ở tooltip (không còn chỗ cho dòng chữ riêng).
+            let tip = if port_editable {
+                label
+            } else {
+                "Tắt server để đổi cổng"
+            };
             Button::new(id)
                 .icon(icon)
                 .ghost()
                 .small()
                 .disabled(!port_editable)
-                .tooltip(label)
+                .tooltip(tip)
                 .accessibility_label(label)
                 .on_click(move |_, _, cx| store.dispatch(Action::StepPort(delta), cx))
         };
-        let stepper_border = if port_error.is_some() {
-            p.danger
+        // Đang gõ sai: nhãn và viền chuyển đỏ (lý do được báo khi rời ô).
+        let (port_label_color, stepper_border) = if port_invalid {
+            (p.danger, p.danger)
         } else {
-            p.line_strong
+            (p.ink_soft, p.line_strong)
         };
         let stepper = div()
             .flex()
             .items_center()
-            .h(px(40.))
+            .h(px(CONTROL_HEIGHT))
             .px_1()
             .rounded(px(12.))
             .border_1()
@@ -214,39 +231,27 @@ impl Render for ServerSection {
                 Input::new(self.port_input.state())
                     .appearance(false)
                     .disabled(!port_editable)
-                    .w(px(72.)),
+                    .w(px(60.)),
             )
             .child(step("port-inc", IconName::Plus, "Tăng cổng", 1));
-
-        // Lỗi nhập liệu được ưu tiên; nếu không có lỗi mà ô bị khoá thì giải thích vì sao.
-        let note = if let Some(error) = port_error {
-            Some(error_text(error.to_string(), &p).into_any_element())
-        } else if !port_editable {
-            Some(hint("Tắt server để đổi cổng.", &p).into_any_element())
-        } else {
-            None
-        };
         let port = div()
             .flex()
             .flex_col()
+            .flex_shrink_0()
             .gap_2()
-            .child(field_label("Cổng", &p))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .child(stepper)
-                    .children(note),
-            );
+            .child(field_label_colored("Cổng", port_label_color))
+            .child(stepper);
 
-        div()
+        // Địa chỉ và cổng chung một hàng; hàng hẹp quá thì cổng tự xuống dòng.
+        let connect = div()
             .flex()
-            .flex_col()
-            .gap_6()
-            .child(hero)
+            .flex_wrap()
+            .items_start()
+            .gap_3()
             .child(address)
-            .child(port)
+            .child(port);
+
+        div().flex().flex_col().gap_6().child(hero).child(connect)
     }
 }
 

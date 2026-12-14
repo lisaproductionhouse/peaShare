@@ -35,6 +35,8 @@ pub const TITLE: f32 = 16.0;
 pub const HEADLINE: f32 = 20.0;
 /// Dòng trạng thái lớn nhất của khối Server.
 pub const DISPLAY: f32 = 22.0;
+/// Địa chỉ kết nối trong "vé": đủ lớn để đọc, đủ gọn để chung một hàng với ô chọn cổng.
+pub const ADDRESS: f32 = 18.0;
 
 /// Font đơn cách theo hệ điều hành.
 pub const MONO_FONT: &str = if cfg!(target_os = "windows") {

@@ -24,6 +24,9 @@ Cửa sổ mặc định 960 x 640, nhỏ nhất 860 x 560 (đổi ở hằng s�
 
 * Bật server mất khoảng 0,7 giây; vài giây sau có thiết bị giả kết nối rồi ngắt kết nối.
 * Đặt cổng **8080**, **3389** hoặc **5357** để thấy luồng báo lỗi "cổng đang bị chiếm".
+* Gõ cổng không hợp lệ (ví dụ `80`): nhãn và viền ô cổng đỏ lên; rời ô hoặc nhấn Enter thì cổng
+  quay về giá trị cũ kèm thông báo lý do. Khi server đang chạy, ô cổng bị khoá (rê chuột vào nút
+  +/− để xem lý do).
 * Kéo một thư mục từ Explorer vào cửa sổ để đổi thư mục chia sẻ; kéo một tệp để thấy báo lỗi.
 * Biến môi trường `PEASHARE_THEME=light` hoặc `dark` để ép giao diện sáng/tối (mặc định theo hệ
   thống, và tự đổi khi người dùng đổi chế độ Windows).

@@ -58,7 +58,7 @@ impl AppState {
             Action::ToggleServer => self.on_toggle_server(&mut fx),
             Action::CopyServerUrl => self.on_copy_server_url(&mut fx),
             Action::EditPort(text) => self.on_edit_port(text),
-            Action::CommitPort => self.on_commit_port(),
+            Action::CommitPort => self.on_commit_port(&mut fx),
             Action::StepPort(delta) => self.on_step_port(delta),
 
             // ── Khối 2: tài khoản đăng nhập
@@ -266,6 +266,21 @@ mod tests {
         assert_eq!(s.server.port_input, "3333", "hoàn tác về cổng hợp lệ");
         assert_eq!(s.server.port_error(), None);
         assert_ne!(s.server.port_rev, rev_before, "UI phải đẩy lại text vào ô nhập");
+        assert_eq!(toast_kinds(&s), vec![ToastKind::Warning], "hoàn tác phải báo lý do");
+    }
+
+    #[test]
+    fn invalid_commit_explains_what_is_valid_and_where_it_went_back_to() {
+        let mut s = fresh();
+        s.reduce(Action::EditPort("80".into()));
+        s.reduce(Action::CommitPort);
+        let message = &s.toasts.as_slice()[0].message;
+        assert!(message.contains("1024"), "nêu dải hợp lệ: {message}");
+        assert!(message.contains("2222"), "nêu cổng đã quay về: {message}");
+
+        // Nhấn Enter rồi rời ô (hai lần commit liên tiếp) không được báo lặp.
+        s.reduce(Action::CommitPort);
+        assert_eq!(s.toasts.len(), 1);
     }
 
     #[test]
@@ -275,6 +290,7 @@ mod tests {
         assert_eq!(s.server.port, 2222);
         s.reduce(Action::CommitPort);
         assert_eq!(s.server.port_input, "2222");
+        assert!(s.toasts.is_empty(), "nhập hợp lệ thì chỉ chuẩn hoá, không báo gì");
     }
 
     #[test]

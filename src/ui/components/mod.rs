@@ -19,5 +19,5 @@ pub use controls::{copy_button, icon_button};
 pub use dropzone::drop_overlay;
 pub use panel::{divider, sheet};
 pub use pod_switch::{pod_switch, Slide};
-pub use text::{error_text, field_label, hint, mono, section_title};
+pub use text::{error_text, field_label, field_label_colored, hint, mono, section_title};
 pub use toast_host::toast_host;

@@ -13,12 +13,16 @@ use gpui_kit::{
 
 use crate::model::{Action, ConnectedDevice, ServerStatus};
 use crate::store::{Store, StoreExt};
-use crate::ui::components::{copy_button, field_label, mono, section_title};
+use crate::ui::components::{copy_button, field_label, hint, mono, section_title};
 use crate::ui::format::{elapsed_vi, middle_ellipsis};
 use crate::ui::theme::{self, Palette};
 
 /// Chu kỳ vẽ lại để nhãn "vừa xong", "3 phút trước" luôn đúng.
 const REFRESH_EVERY: Duration = Duration::from_secs(15);
+
+/// Chiều cao CỐ ĐỊNH của khu vực danh sách (vừa đủ 3 thiết bị). Cố định để khối Nhật ký bên dưới
+/// không trượt lên xuống mỗi khi có thiết bị kết nối hoặc ngắt kết nối; nhiều hơn thì cuộn.
+const DEVICES_HEIGHT: f32 = 196.0;
 
 pub struct ConnectionsSection {
     store: Entity<Store>,
@@ -112,13 +116,24 @@ impl Render for ConnectionsSection {
                     .bg(p.surface)
                     .child(mono(log_path, 12.0, p.ink_soft))
                     .child(copy_log),
-            );
+            )
+            .child(hint(
+                "Ghi lại mỗi lần thiết bị kết nối hoặc ngắt kết nối.",
+                &p,
+            ));
 
         div()
             .flex()
             .flex_col()
             .gap_6()
-            .child(div().flex().flex_col().gap_3().child(header).child(body))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .child(header)
+                    .child(div().h(px(DEVICES_HEIGHT)).child(body)),
+            )
             .child(log)
     }
 }
@@ -127,9 +142,9 @@ impl Render for ConnectionsSection {
 fn device_list(devices: &[ConnectedDevice], p: &Palette) -> impl IntoElement {
     div()
         .id("devices-list")
+        .size_full()
         .flex()
         .flex_col()
-        .max_h(px(160.))
         .overflow_y_scroll()
         .children(
             devices
@@ -213,11 +228,12 @@ fn empty_state(status: ServerStatus, p: &Palette) -> impl IntoElement {
     };
 
     div()
+        .size_full()
         .flex()
         .flex_col()
         .items_center()
+        .justify_center()
         .gap_2()
-        .py_4()
         .child(
             div()
                 .w(px(80.))
