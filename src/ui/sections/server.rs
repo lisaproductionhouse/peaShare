@@ -188,7 +188,7 @@ impl Render for ServerSection {
         let address = div()
             .flex()
             .flex_col()
-            .flex_grow()
+            .flex_grow(1.0)
             .gap_2()
             .child(field_label("Địa chỉ kết nối", &p))
             .child(ticket);
