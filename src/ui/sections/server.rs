@@ -25,6 +25,9 @@ use crate::ui::theme;
 
 /// Chiều cao chung của "vé" địa chỉ và bộ chỉnh cổng để hai khối đứng cân nhau trên một hàng.
 const CONTROL_HEIGHT: f32 = 48.0;
+/// Bề rộng tối thiểu của vé địa chỉ (vừa đủ chữ mono 18px của một địa chỉ IPv4 đầy đủ). Hàng chỉ
+/// còn chỗ ít hơn mức này (cộng khoảng cách và ô cổng) thì ô cổng tự xuống dòng dưới.
+const ADDRESS_MIN_WIDTH: f32 = 312.0;
 
 pub struct ServerSection {
     store: Entity<Store>,
@@ -184,11 +187,13 @@ impl Render for ServerSection {
             .bg(ticket_fill)
             .child(url)
             .child(copy);
-        // `flex_grow`: vé giãn ra chiếm hết phần rộng mà bộ chỉnh cổng không dùng.
+        // `flex_1`: vé giãn ra chiếm hết phần rộng mà bộ chỉnh cổng không dùng. `min_w` là bề rộng
+        // tối thiểu, đồng thời là ngưỡng để hàng xuống dòng khi quá hẹp.
         let address = div()
             .flex()
             .flex_col()
-            .flex_grow(1.0)
+            .flex_1()
+            .min_w(px(ADDRESS_MIN_WIDTH))
             .gap_2()
             .child(field_label("Địa chỉ kết nối", &p))
             .child(ticket);
