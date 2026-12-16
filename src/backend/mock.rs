@@ -120,7 +120,9 @@ impl Backend for MockBackend {
             BackendCommand::StartServer(config) => self.start(config),
             BackendCommand::StopServer => self.stop(),
             // Bản giả lập không có gì để áp dụng; backend thật cập nhật tại đây.
-            BackendCommand::UpdateCredentials(_) | BackendCommand::UpdateSharedFolder(_) => {}
+            BackendCommand::UpdateCredentials(_)
+            | BackendCommand::UpdateSharedFolder(_)
+            | BackendCommand::UpdatePort(_) => {}
         }
     }
 }

@@ -89,8 +89,8 @@ pub fn parse_port(input: &str) -> Result<u16, PortError> {
 #[derive(Debug, Clone)]
 pub struct ServerState {
     pub status: ServerStatus,
-    /// BACKEND-HOOK(lan-address): địa chỉ IP LAN thật của máy. Hiện là giá trị giả lập lấy từ
-    /// `model::mock`; khi ghép lõi thật, lấy IP từ card mạng đang dùng.
+    /// BACKEND-HOOK(lan-address): địa chỉ IP LAN thật của máy — lấy lúc mở app bởi
+    /// `backend::initial_state()` và cập nhật khi lõi phát hiện đổi mạng (`HostChanged`).
     pub host: Ipv4Addr,
     /// Cổng hợp lệ gần nhất; là cổng sẽ dùng khi bật server.
     pub port: u16,
@@ -174,14 +174,24 @@ impl AppState {
         }
     }
 
-    pub(super) fn on_edit_port(&mut self, text: String) {
+    pub(super) fn on_edit_port(&mut self, text: String, fx: &mut Effects) {
         if !self.server.can_edit_port() {
             return;
         }
+        let previous = self.server.port;
         if let Ok(port) = parse_port(&text) {
             self.server.port = port;
         }
         self.server.port_input = text;
+        self.persist_port_if_changed(previous, fx);
+    }
+
+    /// BACKEND-HOOK(update-port): cổng hợp lệ vừa đổi → báo lõi lưu lại để khôi phục ở lần mở
+    /// app sau. Chỉ gửi khi giá trị thực sự đổi (gõ dở, gõ sai hoặc gõ lại đúng số cũ thì không).
+    fn persist_port_if_changed(&self, previous: u16, fx: &mut Effects) {
+        if self.server.port != previous {
+            fx.push(Effect::Backend(BackendCommand::UpdatePort(self.server.port)));
+        }
     }
 
     /// Chuẩn hoá nội dung ô cổng ("02222" → "2222"); nếu đang không hợp lệ thì hoàn tác về
@@ -201,10 +211,11 @@ impl AppState {
         }
     }
 
-    pub(super) fn on_step_port(&mut self, delta: i32) {
+    pub(super) fn on_step_port(&mut self, delta: i32, fx: &mut Effects) {
         if !self.server.can_edit_port() {
             return;
         }
+        let previous = self.server.port;
         let stepped = i64::from(self.server.port) + i64::from(delta);
         let clamped = stepped.clamp(i64::from(MIN_PORT), i64::from(MAX_PORT));
         // `clamped` nằm trong [MIN_PORT, MAX_PORT] nên luôn vừa u16.
@@ -212,6 +223,7 @@ impl AppState {
         self.server.port = port;
         self.server.port_input = port.to_string();
         self.server.port_rev.bump();
+        self.persist_port_if_changed(previous, fx);
     }
 
     pub(super) fn on_server_started(&mut self) {
@@ -225,7 +237,7 @@ impl AppState {
         // BACKEND-HOOK(server-start-failed): lõi SFTP báo không khởi động được (cổng bị chiếm,
         // thiếu quyền, thư mục không tồn tại…).
         self.server.status = ServerStatus::Stopped;
-        self.connections.devices.clear();
+        self.mark_all_devices_offline();
         self.notify(
             fx,
             ToastKind::Error,
@@ -233,10 +245,17 @@ impl AppState {
         );
     }
 
+    pub(super) fn on_host_changed(&mut self, host: Ipv4Addr) {
+        // BACKEND-HOOK(host-changed): lõi SFTP phát hiện IP LAN của máy đã đổi (đổi Wi-Fi,
+        // bật/tắt VPN…). Cập nhật địa chỉ hiển thị và sao chép.
+        self.server.host = host;
+    }
+
     pub(super) fn on_server_stopped(&mut self, reason: Option<String>, fx: &mut Effects) {
         // BACKEND-HOOK(server-stopped): lõi SFTP báo đã dừng (theo yêu cầu hoặc do lỗi).
         self.server.status = ServerStatus::Stopped;
-        self.connections.devices.clear();
+        // Giữ lại danh sách thiết bị: mọi thiết bị chuyển sang "đã ngắt kết nối".
+        self.mark_all_devices_offline();
         if let Some(reason) = reason {
             self.notify(
                 fx,

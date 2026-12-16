@@ -50,6 +50,22 @@ impl AppState {
         }
     }
 
+    /// Trạng thái khởi đầu từ dữ liệu **đã lưu** ở lần chạy trước (tài khoản, cổng, thư mục
+    /// chia sẻ). Lõi SFTP thật dùng hàm này thay cho [`AppState::new`] để không bắt đầu từ dữ liệu
+    /// giả lập; phần còn lại giống hệt `new`.
+    pub fn with_saved(
+        host: Ipv4Addr,
+        shared_folder: PathBuf,
+        log_path: PathBuf,
+        credentials: Credentials,
+        port: u16,
+    ) -> Self {
+        let mut state = Self::new(host, shared_folder, log_path);
+        state.account = AccountState::new(credentials);
+        state.server = ServerState::new(host, port);
+        state
+    }
+
     /// Áp dụng một Action vào state và trả về các việc bên ngoài cần làm.
     pub fn reduce(&mut self, action: Action) -> Effects {
         let mut fx = Effects::new();
@@ -57,9 +73,9 @@ impl AppState {
             // ── Khối 1: server và địa chỉ kết nối
             Action::ToggleServer => self.on_toggle_server(&mut fx),
             Action::CopyServerUrl => self.on_copy_server_url(&mut fx),
-            Action::EditPort(text) => self.on_edit_port(text),
+            Action::EditPort(text) => self.on_edit_port(text, &mut fx),
             Action::CommitPort => self.on_commit_port(&mut fx),
-            Action::StepPort(delta) => self.on_step_port(delta),
+            Action::StepPort(delta) => self.on_step_port(delta, &mut fx),
 
             // ── Khối 2: tài khoản đăng nhập
             Action::EditUsername(text) => self.on_edit_username(text),
@@ -95,6 +111,11 @@ impl AppState {
                 }
                 BackendEvent::DeviceConnected(device) => self.on_device_connected(device),
                 BackendEvent::DeviceDisconnected(id) => self.on_device_disconnected(id),
+                BackendEvent::DeviceActivity { id, activity } => {
+                    self.on_device_activity(id, activity)
+                }
+                BackendEvent::HostChanged(host) => self.on_host_changed(host),
+                BackendEvent::Notice { kind, message } => self.notify(&mut fx, kind, message),
             },
         }
         fx
@@ -560,5 +581,83 @@ mod tests {
         // Toast đầu đã bị đẩy ra từ trước: hẹn giờ đến muộn không được làm gì.
         s.reduce(Action::DismissToast(ids[0]));
         assert_eq!(s.toasts.len(), 2);
+    }
+    // ── Dữ liệu đã lưu, cổng, thông báo từ lõi ──────────────────────────────────
+
+    #[test]
+    fn with_saved_restores_account_and_port() {
+        let saved = Credentials {
+            username: "alice".to_string(),
+            password: "mat-khau-dai".to_string(),
+        };
+        let s = AppState::with_saved(
+            Ipv4Addr::new(10, 0, 0, 5),
+            PathBuf::from("/share/saved"),
+            PathBuf::from("/app/data/connection_log.txt"),
+            saved.clone(),
+            8022,
+        );
+        assert_eq!(s.account.saved, saved);
+        assert_eq!(s.account.username_input, "alice");
+        assert_eq!(s.server.port, 8022);
+        assert_eq!(s.server.port_input, "8022");
+        assert_eq!(s.server.url(), "sftp://10.0.0.5:8022");
+        assert_eq!(s.share.folder, PathBuf::from("/share/saved"));
+        assert_eq!(s.server.status, ServerStatus::Stopped);
+    }
+
+    #[test]
+    fn valid_port_changes_are_persisted_through_the_backend() {
+        let mut s = fresh();
+
+        // Gõ một cổng hợp lệ mới → lưu.
+        let fx = s.reduce(Action::EditPort("8022".to_string()));
+        assert_eq!(
+            backend_commands(&fx),
+            vec![&BackendCommand::UpdatePort(8022)]
+        );
+
+        // Gõ dở (chưa hợp lệ) hoặc gõ lại đúng số cũ → không lưu.
+        assert!(backend_commands(&s.reduce(Action::EditPort("80".to_string()))).is_empty());
+        assert!(backend_commands(&s.reduce(Action::EditPort("8022".to_string()))).is_empty());
+
+        // Bấm tăng/giảm → lưu giá trị mới; chạm trần thì không còn gì để lưu.
+        let fx = s.reduce(Action::StepPort(1));
+        assert_eq!(
+            backend_commands(&fx),
+            vec![&BackendCommand::UpdatePort(8023)]
+        );
+        s.reduce(Action::StepPort(i32::MAX));
+        assert_eq!(s.server.port, u16::MAX);
+        assert!(backend_commands(&s.reduce(Action::StepPort(1))).is_empty());
+    }
+
+    #[test]
+    fn port_is_not_persisted_while_it_is_locked() {
+        let mut s = fresh();
+        s.reduce(Action::ToggleServer); // Starting → khoá ô cổng
+        assert!(backend_commands(&s.reduce(Action::EditPort("9000".to_string()))).is_empty());
+        assert!(backend_commands(&s.reduce(Action::StepPort(1))).is_empty());
+        assert_eq!(s.server.port, DEFAULT_PORT);
+    }
+
+    #[test]
+    fn backend_notice_becomes_a_toast() {
+        let mut s = fresh();
+        s.reduce(Action::Backend(BackendEvent::Notice {
+            kind: ToastKind::Error,
+            message: "Không ghi được thư mục dữ liệu".to_string(),
+        }));
+        assert_eq!(toast_kinds(&s), vec![ToastKind::Error]);
+    }
+
+    #[test]
+    fn host_change_updates_the_displayed_address() {
+        let mut s = fresh();
+        s.reduce(Action::Backend(BackendEvent::HostChanged(Ipv4Addr::new(
+            172, 16, 0, 9,
+        ))));
+        assert_eq!(s.server.host, Ipv4Addr::new(172, 16, 0, 9));
+        assert_eq!(s.server.url(), "sftp://172.16.0.9:2222");
     }
 }

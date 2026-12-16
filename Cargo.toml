@@ -38,6 +38,27 @@ getrandom = { version = "0.4", optional = true }
 # Nạp cấu hình theme (ThemeConfig) của gpui-component từ JSON.
 serde_json = { version = "1", optional = true }
 
+# ── Lõi SFTP (luôn biên dịch, kể cả khi tắt feature "gui", để test được mà không cần GPUI) ──
+# Runtime bất đồng bộ cho máy chủ SSH/SFTP. Mỗi lần bật server tạo một runtime riêng và bỏ nó khi
+# tắt, nhờ vậy tắt server là ngắt được mọi kết nối đang mở.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "sync", "time", "io-util"] }
+# Ghim =0.53.0: bản 0.54.x mới hơn bị lỗi phụ thuộc "libcrux-ml-kem = ^0.0.3" đã bị gỡ khỏi
+# crates.io. Dùng "ring" thay vì mặc định "aws-lc-rs" để tránh chuỗi build thư viện C không cần thiết.
+russh = { version = "=0.53.0", default-features = false, features = ["ring", "flate2"] }
+# Tầng giao thức SFTP thuần tuý. Ghim đúng bản đã kiểm thử cùng russh 0.53.0.
+russh-sftp = "=2.4.0"
+# Kiểu lỗi cho `russh::server::Handler` (theo đúng ví dụ chính thức của russh).
+anyhow = "1"
+# Sinh host-key và mật khẩu lần chạy đầu.
+rand = "0.8"
+# Lấy IP LAN thật của máy.
+local-ip-address = "0.6"
+# Ghi nhật ký kết nối ra file (xem src/backend/filelog.rs).
+# Cần feature "std" cho `log::set_boxed_logger` (bản EGUI có được nhờ eframe bật hộ).
+log = { version = "0.4", features = ["std"] }
+# Chỉ để lấy GIỜ ĐỊA PHƯƠNG cho dấu thời gian trong file log.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
 # Chỉ cần trên Windows: nhúng biểu tượng và thông tin phiên bản vào peaShare.exe (xem build.rs).
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

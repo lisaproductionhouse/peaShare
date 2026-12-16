@@ -1,7 +1,8 @@
-//! Dữ liệu khởi tạo giả lập cho giai đoạn làm giao diện.
+//! Dữ liệu khởi tạo giả lập — dùng cho `MockBackend` và các test, KHÔNG còn dùng khi chạy app.
 //!
-//! BACKEND-HOOK(initial-data): khi ghép lõi thật, thay các giá trị giả lập dưới đây bằng dữ
-//! liệu thật (IP LAN của máy, thư mục chia sẻ lưu từ lần chạy trước, đường dẫn log do lõi ghi).
+//! BACKEND-HOOK(initial-data): ứng dụng thật dựng state bằng `backend::initial_state()` (IP LAN
+//! của máy, tài khoản/cổng/thư mục chia sẻ lưu từ lần chạy trước, đường dẫn log trong `data/`).
+//! Chỉ `default_shared_folder()` bên dưới còn được lõi thật dùng làm thư mục mặc định lần đầu.
 
 use std::net::Ipv4Addr;
 use std::path::PathBuf;

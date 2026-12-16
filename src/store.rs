@@ -12,7 +12,7 @@ use std::sync::Arc;
 use gpui_kit::{App, AppContext as _, ClipboardItem, Context, Entity, PathPromptOptions};
 
 use crate::backend;
-use crate::model::{mock, password, Action, AppState, Backend, BackendEvent, Effect, EventSink};
+use crate::model::{password, Action, AppState, Backend, BackendEvent, Effect, EventSink};
 
 pub struct Store {
     state: AppState,
@@ -20,7 +20,7 @@ pub struct Store {
 }
 
 impl Store {
-    /// Tạo store với dữ liệu giả lập và nối backend.
+    /// Tạo store với dữ liệu khởi tạo thật (IP LAN, tài khoản/thư mục/cổng đã lưu) và nối backend.
     pub fn new(cx: &mut App) -> Entity<Self> {
         // Backend chạy trên luồng riêng nên đẩy sự kiện qua một kênh; một tác vụ trên luồng
         // giao diện nhận từ kênh rồi đưa vào reducer.
@@ -33,8 +33,9 @@ impl Store {
         // BACKEND-HOOK(factory): chọn backend thật/giả ở `backend::create`.
         let backend = backend::create(sink);
 
+        // BACKEND-HOOK(initial-data): dữ liệu khởi tạo thật từ `backend::initial_state`.
         let store = cx.new(|_cx| Store {
-            state: mock::initial_state(),
+            state: backend::initial_state(),
             backend,
         });
 
