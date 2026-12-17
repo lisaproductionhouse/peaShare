@@ -14,11 +14,11 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Instant;
 
 use crate::model::{
-    BackendEvent, ConnectedDevice, DeviceActivity, DeviceId, DeviceKind, TransferDirection,
-    TransferInfo,
+    BackendEvent, ConnectedDevice, CurrentFile, DeviceActivity, DeviceId, DeviceKind,
+    TransferDirection, TransferInfo,
 };
 
-use super::clients::{ClientInfo, TransferSummary};
+use super::clients::{ClientInfo, TransferProgress, TransferSummary};
 
 pub(super) struct DeviceTracker {
     next_id: u64,
@@ -69,6 +69,10 @@ impl DeviceTracker {
             if let Some(ip) = peer_ipv4(&session.addr) {
                 groups.entry(ip).or_default().push(session);
             }
+        }
+        // Phiên cũ nhất trước: giúp việc chọn "file đang truyền" để hiển thị luôn ổn định.
+        for group in groups.values_mut() {
+            group.sort_by_key(|session| session.id);
         }
 
         let mut events = Vec::new();
@@ -177,11 +181,15 @@ fn summary_info(done: &TransferSummary) -> TransferInfo {
         elapsed: done.duration,
         avg_bps: done.avg_speed_bps() as u64,
         last_filename: done.last_filename.clone(),
+        current: None,
     }
 }
 
 /// Số liệu đợt truyền đang diễn ra của một thiết bị, gộp từ MỌI phiên của nó; `None` nếu không có
 /// phiên nào đang truyền hoặc còn đợt "treo" chờ chốt.
+///
+/// `current` là file đang mở lâu nhất của phiên cũ nhất (ổn định, không nhảy qua lại giữa các file
+/// đang truyền song song) kèm số file khác đang mở; `None` khi tạm không có file nào đang mở.
 ///
 /// Khi còn file đang mở, thời gian tính tới hiện tại. Khi đã đóng hết file mà đợt chưa chốt (đợi
 /// thêm file kế tiếp trong `BATCH_GAP_THRESHOLD`), thời gian dừng ở lần hoạt động cuối — nhờ đó tốc
@@ -195,14 +203,16 @@ fn active_info(group: &[&ClientInfo], now: Instant) -> Option<TransferInfo> {
     let mut last_activity: Option<Instant> = None;
     let mut first_batch: Option<(Instant, TransferDirection)> = None;
     let mut newest_batch: Option<(Instant, &str)> = None;
-    let mut open_file: Option<(TransferDirection, &str)> = None;
+    let mut open_files: u32 = 0;
+    let mut first_open: Option<&TransferProgress> = None;
 
     for session in group {
         for transfer in &session.active_transfers {
             busy = true;
             transferring = true;
             bytes += transfer.bytes_done;
-            open_file.get_or_insert((transfer.direction, transfer.filename.as_str()));
+            open_files += 1;
+            first_open.get_or_insert(transfer);
         }
         if let Some(batch) = &session.pending_batch {
             busy = true;
@@ -239,15 +249,23 @@ fn active_info(group: &[&ClientInfo], now: Instant) -> Option<TransferInfo> {
         0
     };
 
-    let direction = first_batch
-        .map(|(_, direction)| direction)
-        .or(open_file.map(|(direction, _)| direction))
+    // Nhãn "đang nhận/đang gửi" theo file ĐANG chạy; khi tạm không có file nào mở thì theo đợt
+    // (hướng của file đầu tiên trong đợt, như bản EGUI).
+    let direction = first_open
+        .map(|transfer| transfer.direction)
+        .or(first_batch.map(|(_, direction)| direction))
         .unwrap_or(TransferDirection::Upload);
     let last_filename = newest_batch
         .map(|(_, name)| name)
-        .or(open_file.map(|(_, name)| name))
+        .or(first_open.map(|transfer| transfer.filename.as_str()))
         .unwrap_or_default()
         .to_string();
+    let current = first_open.map(|transfer| CurrentFile {
+        name: transfer.filename.clone(),
+        done: transfer.bytes_done,
+        total: transfer.bytes_total,
+        others: open_files - 1,
+    });
 
     Some(TransferInfo {
         direction,
@@ -256,6 +274,7 @@ fn active_info(group: &[&ClientInfo], now: Instant) -> Option<TransferInfo> {
         elapsed,
         avg_bps,
         last_filename,
+        current,
     })
 }
 
@@ -296,6 +315,19 @@ mod tests {
             speed_bps: 0.0,
             last_sample_at: Instant::now(),
             last_sample_bytes: bytes_done,
+        }
+    }
+
+    fn file(
+        name: &str,
+        bytes_done: u64,
+        bytes_total: Option<u64>,
+        direction: TransferDirection,
+    ) -> TransferProgress {
+        TransferProgress {
+            filename: name.to_string(),
+            bytes_total,
+            ..transfer(bytes_done, direction)
         }
     }
 
@@ -530,6 +562,16 @@ mod tests {
         );
         assert_eq!(info.avg_bps, 1_000_000);
         assert_eq!(info.direction, TransferDirection::Upload);
+        assert_eq!(
+            info.current,
+            Some(CurrentFile {
+                name: "video.mp4".to_string(),
+                done: 1_000_000,
+                total: None,
+                others: 1,
+            }),
+            "hai phiên, mỗi phiên một file đang mở → hiện file của phiên cũ nhất, kèm 1 file khác"
+        );
     }
 
     #[test]
@@ -550,6 +592,7 @@ mod tests {
         };
         assert_eq!(info.elapsed, Duration::from_secs(2));
         assert_eq!(info.avg_bps, 4_000_000);
+        assert_eq!(info.current, None, "không còn file nào đang mở");
         assert!(
             later.is_empty(),
             "không đổi gì thì không phát sự kiện: {later:?}"
@@ -641,6 +684,100 @@ mod tests {
             activities(&reconnect).is_empty(),
             "tổng kết cũ vẫn là Finished như giao diện đang giữ: {reconnect:?}"
         );
+    }
+
+    #[test]
+    fn current_file_is_the_oldest_open_file_with_its_progress() {
+        let mut tracker = DeviceTracker::new();
+        let start = Instant::now();
+        let mut older = session(1, "192.168.2.34:51000");
+        older.active_transfers = vec![file(
+            "video.mp4",
+            45_000_000,
+            Some(120_000_000),
+            TransferDirection::Download,
+        )];
+        older.pending_batch = Some(batch(start, start, 0, 0));
+        let mut newer = session(2, "192.168.2.34:51001");
+        newer.active_transfers = vec![
+            file("anh.jpg", 10, Some(100), TransferDirection::Download),
+            file("nhac.mp3", 5, None, TransferDirection::Download),
+        ];
+        newer.pending_batch = Some(batch(start, start, 0, 0));
+
+        // Đưa vào theo thứ tự ngược: việc chọn không được phụ thuộc thứ tự trong danh sách.
+        let events = tracker.tick(&[newer, older], start + Duration::from_secs(1));
+        let DeviceActivity::Active(info) = activities(&events)[0] else {
+            panic!("phải là đang truyền");
+        };
+        assert_eq!(
+            info.current,
+            Some(CurrentFile {
+                name: "video.mp4".to_string(),
+                done: 45_000_000,
+                total: Some(120_000_000),
+                others: 2,
+            })
+        );
+        assert_eq!(
+            info.direction,
+            TransferDirection::Download,
+            "nhãn đang nhận/gửi theo file đang chạy, dù đợt bắt đầu bằng một lần tải lên"
+        );
+    }
+
+    #[test]
+    fn current_file_progress_updates_are_reported_and_total_may_be_unknown() {
+        let mut tracker = DeviceTracker::new();
+        let start = Instant::now();
+        let mut s = session(1, "192.168.2.34:51000");
+        s.pending_batch = Some(batch(start, start, 0, 0));
+        s.active_transfers = vec![file("clip.mov", 1_000, None, TransferDirection::Upload)];
+        let first = tracker.tick(std::slice::from_ref(&s), start + Duration::from_secs(1));
+        let DeviceActivity::Active(info) = activities(&first)[0] else {
+            panic!("phải là đang truyền");
+        };
+        assert_eq!(
+            info.current,
+            Some(CurrentFile {
+                name: "clip.mov".to_string(),
+                done: 1_000,
+                total: None,
+                others: 0,
+            }),
+            "tải lên không báo trước kích thước → chưa biết tổng"
+        );
+
+        // Cùng một file nhưng đã truyền thêm → phải phát sự kiện mới (số liệu đổi).
+        s.active_transfers[0].bytes_done = 9_000;
+        let second = tracker.tick(std::slice::from_ref(&s), start + Duration::from_secs(2));
+        let DeviceActivity::Active(info) = activities(&second)[0] else {
+            panic!("phải là đang truyền");
+        };
+        assert_eq!(info.current.as_ref().map(|c| c.done), Some(9_000));
+    }
+
+    #[test]
+    fn current_file_disappears_between_files_but_the_batch_stays_active() {
+        let mut tracker = DeviceTracker::new();
+        let start = Instant::now();
+        let mut s = session(1, "192.168.2.34:51000");
+        s.pending_batch = Some(batch(start, start, 0, 0));
+        s.active_transfers = vec![file("a.jpg", 10, Some(20), TransferDirection::Upload)];
+        tracker.tick(std::slice::from_ref(&s), start + Duration::from_secs(1));
+
+        // File đã đóng, file kế tiếp chưa mở: vẫn đang trong đợt nhưng không có file hiện hành.
+        s.active_transfers.clear();
+        s.pending_batch = Some(batch(start, start + Duration::from_secs(1), 20, 1));
+        let events = tracker.tick(
+            std::slice::from_ref(&s),
+            start + Duration::from_millis(1_500),
+        );
+        let DeviceActivity::Active(info) = activities(&events)[0] else {
+            panic!("đợt vẫn đang mở");
+        };
+        assert_eq!(info.current, None);
+        assert_eq!(info.files, 1);
     }
 
     #[test]

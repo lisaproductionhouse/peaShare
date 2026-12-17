@@ -36,8 +36,8 @@ pub use account::{AccountState, Credentials, PasswordError, UsernameError};
 pub use action::Action;
 pub use bridge::{Backend, BackendCommand, BackendEvent, EventSink, ServerConfig};
 pub use connections::{
-    ConnectedDevice, ConnectionsState, DeviceActivity, DeviceId, DeviceKind, DeviceLive,
-    TransferDirection, TransferInfo,
+    ConnectedDevice, ConnectionsState, CurrentFile, DeviceActivity, DeviceId, DeviceKind,
+    DeviceLive, TransferDirection, TransferInfo,
 };
 pub use effect::{Effect, Effects};
 pub use server::{PortError, ServerState, ServerStatus};

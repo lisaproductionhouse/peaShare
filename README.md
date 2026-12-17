@@ -36,9 +36,14 @@ Cửa sổ mặc định 960 x 640, nhỏ nhất 860 x 560 (đổi ở hằng s�
    * chấm xanh: đang kết nối; chấm xám kèm nhãn "đã ngắt kết nối": đã rời đi. Cùng IP kết nối lại
      thì hàng cũ được cập nhật lại, không thêm hàng mới. Tắt server làm mọi hàng chuyển sang "đã
      ngắt kết nối" nhưng không xoá;
-   * khi đang truyền hoặc vừa truyền xong, hàng có thêm một dòng: tốc độ trung bình của thiết bị
-     và tổng kết đợt truyền. Các file truyền liên tiếp cách nhau dưới 3 giây được gộp thành một
-     đợt, ví dụ `Đã nhận 3 file — 12,0 MB trong 1,4 giây (TB 8,7 MB/s)`.
+   * khi đang truyền, hàng có hai dòng phụ: tổng của cả đợt (số file xong, dung lượng, tốc độ trung
+     bình của thiết bị, ví dụ `Đang nhận · 3 file xong · 8,2 MB · TB 12,4 MB/s`) và file đang truyền
+     kèm dung lượng đã truyền / tổng, ví dụ `video.mp4 — 45,2 MB / 120,0 MB`. Client tải lên thường
+     không báo trước kích thước nên khi đó chỉ hiện số đã truyền; nếu nhiều file đang truyền song
+     song thì hiện file mở sớm nhất kèm `(+N file khác)`;
+   * khi truyền xong, dòng file biến mất và còn dòng tổng kết đợt. Các file truyền liên tiếp cách
+     nhau dưới 3 giây được gộp thành một đợt, ví dụ `Đã nhận 3 file — 12,0 MB trong 1,4 giây (TB
+     8,7 MB/s)`.
 5. Biến môi trường `PEASHARE_THEME=light` hoặc `dark` để ép giao diện sáng/tối (mặc định theo hệ
    thống, và tự đổi khi người dùng đổi chế độ Windows).
 

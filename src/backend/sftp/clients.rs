@@ -139,8 +139,6 @@ pub struct TransferProgress {
     /// `None` nếu không xác định được tổng dung lượng trước (thường gặp khi điện thoại
     /// TẢI LÊN mà không báo trước kích thước file) — khi đó GUI chỉ hiện số byte đã
     /// truyền thay vì phần trăm.
-    /// Giữ nguyên từ bản EGUI (có sẵn nếu sau này muốn hiện phần trăm từng file).
-    #[allow(dead_code)]
     pub bytes_total: Option<u64>,
     /// Tốc độ hiện tại (byte/giây), đã làm mượt bằng trung bình động — tránh nhảy số
     /// giật cục giữa các lần đọc/ghi liên tiếp cách nhau rất ngắn.

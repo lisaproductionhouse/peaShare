@@ -63,6 +63,20 @@ pub enum TransferDirection {
     Download,
 }
 
+/// File đang được truyền dở của một thiết bị (chỉ có khi đang có file mở).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentFile {
+    /// Tên file (không kèm đường dẫn).
+    pub name: String,
+    /// Số byte đã truyền của file này.
+    pub done: u64,
+    /// Tổng dung lượng của file nếu biết. Tải xuống luôn biết; tải lên chỉ biết khi client báo
+    /// trước kích thước lúc mở file (nhiều client không báo).
+    pub total: Option<u64>,
+    /// Số file KHÁC cũng đang truyền cùng lúc trên thiết bị này (0 nếu chỉ có một file).
+    pub others: u32,
+}
+
 /// Số liệu của một đợt truyền, đã gộp theo thiết bị (theo địa chỉ IP).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransferInfo {
@@ -77,6 +91,9 @@ pub struct TransferInfo {
     pub avg_bps: u64,
     /// Tên file cuối cùng của đợt — dùng để hiện tên khi đợt chỉ có một file.
     pub last_filename: String,
+    /// File đang truyền dở; `None` khi đợt đã xong, hoặc khi tạm không có file nào đang mở
+    /// (giữa hai file, hoặc đang chờ chốt đợt).
+    pub current: Option<CurrentFile>,
 }
 
 /// Hoạt động truyền tải gần nhất của một thiết bị.
@@ -302,6 +319,7 @@ mod tests {
             elapsed: Duration::from_secs(2),
             avg_bps: bytes / 2,
             last_filename: "anh.jpg".to_string(),
+            current: None,
         }
     }
 

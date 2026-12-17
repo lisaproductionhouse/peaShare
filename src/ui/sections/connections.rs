@@ -18,7 +18,7 @@ use crate::model::{
 };
 use crate::store::{Store, StoreExt};
 use crate::ui::components::{copy_button, field_label, hint, mono, section_title};
-use crate::ui::format::{elapsed_vi, middle_ellipsis, transfer_line_vi};
+use crate::ui::format::{current_file_line_vi, elapsed_vi, middle_ellipsis, transfer_line_vi};
 use crate::ui::theme::{self, Palette};
 
 /// Chu kỳ vẽ lại để nhãn "vừa xong", "3 phút trước" luôn đúng.
@@ -195,6 +195,19 @@ fn device_row(
             .child(text)
     });
 
+    // Dòng file đang truyền, ví dụ `video.mp4 — 45,2 MB / 120,0 MB`. Có suốt lúc đang truyền; khi
+    // tạm không có file nào đang mở (giữa hai file, hoặc lúc chờ chốt đợt) vẫn giữ một dòng trống
+    // (dấu cách không ngắt dòng) để hàng không co giãn liên tục. Khi truyền xong, dòng này biến mất
+    // và chỉ còn dòng tổng kết ở trên.
+    let current_file = matches!(live.activity, DeviceActivity::Active(_)).then(|| {
+        let text = current_file_line_vi(&live.activity).unwrap_or_else(|| "\u{a0}".to_string());
+        div()
+            .text_size(px(theme::CAPTION))
+            .text_color(p.ink_soft)
+            .truncate()
+            .child(text)
+    });
+
     // Bên phải: đã kết nối bao lâu, hoặc đã ngắt kết nối bao lâu.
     let since = if live.online {
         device.connected_for()
@@ -239,7 +252,8 @@ fn device_row(
                     )
                     .children((!live.online).then_some("· đã ngắt kết nối")),
             )
-            .children(transfer),
+            .children(transfer)
+            .children(current_file),
     )
     .child(
         div()
