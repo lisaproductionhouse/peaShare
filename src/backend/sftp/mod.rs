@@ -43,7 +43,8 @@ pub struct SftpBackend {
 impl SftpBackend {
     /// BACKEND-HOOK(factory): được `backend::create` gọi. Dựng trạng thái từ `bootstrap()` (cùng
     /// nguồn với `backend::initial_state()`), phát các thông báo khởi động (ví dụ không ghi được
-    /// `data/`), rồi chờ lệnh từ giao diện. Server KHÔNG tự bật: người dùng bật bằng nút.
+    /// `data/`), rồi chờ lệnh từ giao diện. Backend không tự bật server; giao diện gửi lệnh bật ngay
+    /// sau khi mở app (`Store::new` → `Action::StartServer`).
     pub fn new(sink: EventSink) -> Self {
         let boot = bootstrap();
         for (kind, message) in &boot.notices {

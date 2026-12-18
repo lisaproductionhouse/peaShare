@@ -31,7 +31,8 @@ Tài liệu này liệt kê mọi tệp khác so với bản GPUI gốc để d�
 | `src/model/server.rs` | tắt server/bật lỗi không xoá danh sách thiết bị; gửi `UpdatePort` khi cổng đổi; xử lý `HostChanged` |
 | `src/model/state.rs` | thêm `AppState::with_saved` (`AppState::new` giữ nguyên); nhánh `reduce` cho sự kiện mới; test mới |
 | `src/model/mod.rs`, `src/model/mock.rs`, `src/lib.rs` | xuất kiểu mới; cập nhật comment |
-| `src/store.rs` | `Store::new` dùng `backend::initial_state()` thay cho `mock::initial_state()` |
+| `src/store.rs` | `Store::new` dùng `backend::initial_state()` thay cho `mock::initial_state()`, và gửi `Action::StartServer` một lần ngay sau khi dựng store để tự bật server khi mở app |
+| `src/model/action.rs` | thêm `Action::StartServer`: chỉ bật khi đang dừng, không bao giờ tắt (khác `ToggleServer`) |
 | `src/ui/format.rs` | thêm định dạng dung lượng, tốc độ, thời gian, dòng tổng kết đợt truyền và dòng file đang truyền (có test) |
 | `src/ui/sections/connections.rs` | hàng thiết bị: chấm xám và nhãn "đã ngắt kết nối"; khi đang truyền có thêm dòng tổng của đợt và dòng file đang truyền (`tên — đã truyền / tổng`); khi xong chỉ còn dòng tổng kết. Bố cục, cỡ chữ, màu và chiều cao vùng danh sách giữ nguyên |
 | `README.md` | cập nhật theo trạng thái đã ghép lõi |

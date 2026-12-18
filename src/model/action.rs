@@ -14,6 +14,9 @@ pub enum Action {
     // ── Khối 1: server và địa chỉ kết nối ───────────────────────────────────────
     /// Nút bật/tắt server.
     ToggleServer,
+    /// Bật server nếu đang dừng; không làm gì ở các trạng thái khác (khác `ToggleServer`, không
+    /// bao giờ tắt server). `Store::new` gửi Action này một lần ngay sau khi mở app để tự bật.
+    StartServer,
     /// Nút sao chép địa chỉ `sftp://ip:cổng`.
     CopyServerUrl,
     /// Người dùng gõ vào ô cổng (nhận nguyên văn, kể cả khi chưa hợp lệ).

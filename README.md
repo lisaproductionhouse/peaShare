@@ -24,11 +24,15 @@ Cửa sổ mặc định 960 x 640, nhỏ nhất 860 x 560 (đổi ở hằng s�
 
 ## Dùng thử
 
-1. Mở app: server ở trạng thái **Đã dừng**. Địa chỉ `sftp://<IP LAN>:<cổng>` dùng IP thật của máy;
-   tài khoản, cổng và thư mục chia sẻ được khôi phục từ lần chạy trước. Lần đầu tiên app tạo tài
-   khoản `user` kèm mật khẩu ngẫu nhiên (xem trong khối Tài khoản).
-2. Bật server, rồi nhập địa chỉ, tên đăng nhập và mật khẩu vào một ứng dụng SFTP trên điện thoại
-   (hoặc `sftp -P <cổng> user@<IP>` trên máy khác).
+1. Mở app: server **tự bật ngay** (Đang khởi động, rồi Đang chạy) với tài khoản, cổng và thư mục
+   chia sẻ khôi phục từ lần chạy trước. Địa chỉ `sftp://<IP LAN>:<cổng>` dùng IP thật của máy. Lần
+   đầu tiên app tạo tài khoản `user` kèm mật khẩu ngẫu nhiên (xem trong khối Tài khoản) và sinh host
+   key nên có thể mất vài giây; Windows cũng có thể hỏi cho phép peaShare qua tường lửa, chọn mạng
+   riêng (Private) để thiết bị khác trong LAN kết nối được. Nếu không bật được (cổng bận, thư mục
+   chia sẻ không còn...) thì hiện toast lỗi và server ở trạng thái **Đã dừng**; sửa xong bật lại
+   bằng nút.
+2. Nhập địa chỉ, tên đăng nhập và mật khẩu vào một ứng dụng SFTP trên điện thoại (hoặc
+   `sftp -P <cổng> user@<IP>` trên máy khác). Nút bật/tắt dùng để dừng hoặc bật lại server.
 3. Đổi thư mục chia sẻ (kéo thả hoặc nút chọn) hay lưu tài khoản mới **có hiệu lực ngay**, không cần
    tắt server và không ngắt thiết bị đang kết nối (tài khoản mới chỉ áp dụng cho lượt đăng nhập kế
    tiếp, phiên đang mở giữ nguyên).
@@ -145,6 +149,7 @@ Tìm mọi điểm nối: `grep -rn "BACKEND-HOOK" src/`. Danh sách đầy đ�
 | `effect-backend`, `send-command` | `src/model/effect.rs`, `src/store.rs` | mọi lệnh xuống lõi đi qua đây. |
 | `backend-event` | `src/model/action.rs` | mọi sự kiện từ lõi đi vào reducer qua đây. |
 | **Lệnh từ giao diện xuống lõi** | | |
+| `auto-start` | `src/store.rs`, `src/model/server.rs` | tự bật server ngay sau khi mở app: `Store::new` gửi `Action::StartServer` (chỉ bật khi đang dừng, không bao giờ tắt). |
 | `start-server` | `src/model/server.rs` | bắt đầu lắng nghe. Kết quả: `ServerStarted` hoặc `ServerStartFailed`. |
 | `stop-server` | `src/model/server.rs` | dừng và ngắt mọi kết nối. Kết quả: `ServerStopped`. |
 | `update-credentials` | `src/model/account.rs` | tài khoản mới: lõi áp dụng cho lượt đăng nhập kế tiếp và lưu lại. |

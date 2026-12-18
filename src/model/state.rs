@@ -72,6 +72,7 @@ impl AppState {
         match action {
             // ── Khối 1: server và địa chỉ kết nối
             Action::ToggleServer => self.on_toggle_server(&mut fx),
+            Action::StartServer => self.on_start_server(&mut fx),
             Action::CopyServerUrl => self.on_copy_server_url(&mut fx),
             Action::EditPort(text) => self.on_edit_port(text, &mut fx),
             Action::CommitPort => self.on_commit_port(&mut fx),
@@ -659,5 +660,64 @@ mod tests {
         ))));
         assert_eq!(s.server.host, Ipv4Addr::new(172, 16, 0, 9));
         assert_eq!(s.server.url(), "sftp://172.16.0.9:2222");
+    }
+    // ── Tự bật server khi mở app ────────────────────────────────────────────────
+
+    #[test]
+    fn start_server_action_only_starts_a_stopped_server() {
+        let mut s = fresh();
+        let fx = s.reduce(Action::StartServer);
+        assert_eq!(s.server.status, ServerStatus::Starting);
+        let commands = backend_commands(&fx);
+        assert_eq!(commands.len(), 1);
+        assert!(matches!(commands[0], BackendCommand::StartServer(_)));
+
+        // Đang khởi động: không gửi lệnh thứ hai.
+        assert!(backend_commands(&s.reduce(Action::StartServer)).is_empty());
+
+        // Đang chạy: tuyệt đối không tắt (khác với ToggleServer).
+        s.reduce(Action::Backend(BackendEvent::ServerStarted));
+        assert_eq!(s.server.status, ServerStatus::Running);
+        assert!(backend_commands(&s.reduce(Action::StartServer)).is_empty());
+        assert_eq!(s.server.status, ServerStatus::Running);
+    }
+
+    #[test]
+    fn auto_start_at_launch_uses_the_restored_settings() {
+        let saved = Credentials {
+            username: "alice".to_string(),
+            password: "mat-khau-dai".to_string(),
+        };
+        let mut s = AppState::with_saved(
+            Ipv4Addr::new(10, 0, 0, 5),
+            PathBuf::from("/share/saved"),
+            PathBuf::from("/app/data/connection_log.txt"),
+            saved.clone(),
+            8022,
+        );
+        let fx = s.reduce(Action::StartServer);
+        let commands = backend_commands(&fx);
+        let BackendCommand::StartServer(config) = commands[0] else {
+            panic!("phải gửi lệnh bật server: {commands:?}");
+        };
+        assert_eq!(config.port, 8022);
+        assert_eq!(config.credentials, saved);
+        assert_eq!(config.shared_folder, PathBuf::from("/share/saved"));
+    }
+
+    #[test]
+    fn failed_auto_start_leaves_a_stopped_server_the_user_can_retry() {
+        let mut s = fresh();
+        s.reduce(Action::StartServer);
+        s.reduce(Action::Backend(BackendEvent::ServerStartFailed(
+            "Cổng 2222 đang được ứng dụng khác sử dụng.".to_string(),
+        )));
+        assert_eq!(s.server.status, ServerStatus::Stopped);
+        assert_eq!(toast_kinds(&s), vec![ToastKind::Error]);
+
+        // Người dùng sửa xong thì bật lại bằng nút như bình thường.
+        let fx = s.reduce(Action::ToggleServer);
+        assert_eq!(s.server.status, ServerStatus::Starting);
+        assert_eq!(backend_commands(&fx).len(), 1);
     }
 }

@@ -152,6 +152,15 @@ impl AppState {
         }
     }
 
+    /// BACKEND-HOOK(auto-start): tự bật server ngay sau khi mở app. Đi qua đúng đường như khi người
+    /// dùng bấm nút (Đang khởi động → Đang chạy, hoặc toast lỗi nếu không bật được: cổng bận, thư
+    /// mục chia sẻ không còn…). Chỉ bật khi đang dừng, không bao giờ tắt một server đang chạy.
+    pub(super) fn on_start_server(&mut self, fx: &mut Effects) {
+        if self.server.status == ServerStatus::Stopped {
+            self.on_toggle_server(fx);
+        }
+    }
+
     fn server_config(&self) -> ServerConfig {
         ServerConfig {
             port: self.server.port,

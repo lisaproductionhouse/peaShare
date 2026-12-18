@@ -52,6 +52,12 @@ impl Store {
         })
         .detach();
 
+        // BACKEND-HOOK(auto-start): tự bật server SFTP ngay sau khi mở app, qua đúng đường như khi
+        // người dùng bấm nút. Cửa sổ chưa vẽ khung đầu tiên nên giao diện hiện ngay "Đang khởi
+        // động", không nhấp nháy qua "Đã dừng". Không bật được (cổng bận, thư mục chia sẻ không
+        // còn…) thì hiện toast lỗi và server ở trạng thái "Đã dừng" để người dùng sửa rồi bật lại.
+        store.update(cx, |store, cx| store.dispatch(Action::StartServer, cx));
+
         store
     }
 
